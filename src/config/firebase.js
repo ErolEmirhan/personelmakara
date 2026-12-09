@@ -86,6 +86,10 @@ export const MAKARA_SURICI_OUTSIDE = [
   81, 82, 83, 84, 85, 86, 87, 88,
 ];
 
+/** Makara Bosna: iç salon Masa 1–30, dış salon Masa 31–40 (kasa ile aynı düzen) */
+export const MAKARA_BOSNA_INSIDE_COUNT = 30;
+export const MAKARA_BOSNA_OUTSIDE = [31, 32, 33, 34, 35, 36, 37, 38, 39, 40];
+
 export const SULTAN_SECTIONS = [
   { key: 'disari', label: 'Dışarı', count: 4 },
   { key: 'kis-bahcesi', label: 'Kış Bahçesi', count: 14 },
@@ -149,13 +153,14 @@ export function buildBaseTables(branchKey) {
       }
     }
   } else {
-    const insideCount = isSurici ? 20 : MAKARA_HAVZAN_TABLE_COUNT;
+    const isBosna = branchKey === 'bosna';
+    const insideCount = isSurici ? 20 : (isBosna ? MAKARA_BOSNA_INSIDE_COUNT : MAKARA_HAVZAN_TABLE_COUNT);
 
     for (let i = 1; i <= insideCount; i++) {
       tables.push({ id: `inside-${i}`, number: i, type: 'inside', name: `Masa ${i}`, hasOrder: false });
     }
-    if (isSurici) {
-      MAKARA_SURICI_OUTSIDE.forEach((num) => {
+    if (isSurici || isBosna) {
+      (isBosna ? MAKARA_BOSNA_OUTSIDE : MAKARA_SURICI_OUTSIDE).forEach((num) => {
         tables.push({ id: `outside-${num}`, number: num, type: 'outside', name: `Masa ${num}`, hasOrder: false });
       });
     }
