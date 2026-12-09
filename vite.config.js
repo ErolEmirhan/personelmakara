@@ -11,6 +11,9 @@ const appVersion =
   process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ||
   `local-${Date.now().toString(36)}`;
 
+const lockedBranch = String(process.env.VITE_LOCKED_BRANCH || '').trim().toLowerCase();
+const isBosna = lockedBranch === 'bosna';
+
 export default defineConfig(({ mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
@@ -21,7 +24,11 @@ export default defineConfig(({ mode }) => ({
     {
       name: 'makara-build-version',
       transformIndexHtml(html) {
-        return html.replaceAll('__MAKARA_BUILD_VERSION__', appVersion);
+        const out = html.replaceAll('__MAKARA_BUILD_VERSION__', appVersion);
+        return isBosna
+          ? out.replace('<title>MAKARA Mobil</title>', '<title>MAKARA Bosna Personel</title>')
+              .replace('content="MAKARA Personel"', 'content="Bosna Personel"')
+          : out;
       },
     },
     legacy({
@@ -46,8 +53,9 @@ export default defineConfig(({ mode }) => ({
       },
       includeAssets: ['icons/*.png', 'icons/*.svg', 'logo.png', 'makara.png', 'sounds/*.wav'],
       manifest: {
-        name: 'MAKARA Mobil Sipariş',
-        short_name: 'MAKARA Personel',
+        name: isBosna ? 'MAKARA Bosna Mobil Sipariş' : 'MAKARA Mobil Sipariş',
+        short_name: isBosna ? 'Bosna Personel' : 'MAKARA Personel',
+        id: isBosna ? '/?app=bosna' : undefined,
         description: 'MAKARA Satış Sistemi - Mobil Personel Arayüzü',
         theme_color: '#ffffff',
         background_color: '#ffffff',

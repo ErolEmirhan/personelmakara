@@ -1,6 +1,6 @@
 /** Şube Firebase yapılandırmaları — masaüstü electron/main.js ile aynı projeler */
 
-export const BRANCH_FIREBASE = {
+const ALL_BRANCH_FIREBASE = {
   makara: {
     key: 'makara',
     label: 'Makara Havzan',
@@ -47,7 +47,31 @@ export const BRANCH_FIREBASE = {
     },
     tables: null,
   },
+  // Makara Bosna: yalnızca Bosna'ya kilitli ayrı deploy'da (VITE_LOCKED_BRANCH=bosna) görünür
+  bosna: {
+    key: 'bosna',
+    label: 'Makara Bosna',
+    main: {
+      apiKey: 'AIzaSyAB5ukAtqXgAmzbqmQNPT9PQkFgoN5EE1E',
+      authDomain: 'makara-202a7.firebaseapp.com',
+      projectId: 'makara-202a7',
+      storageBucket: 'makara-202a7.firebasestorage.app',
+      messagingSenderId: '441625266986',
+      appId: '1:441625266986:web:57c9439945b88840872c53',
+    },
+    tables: null, // aynı proje
+  },
 };
+
+/**
+ * Kilitli şube: Bosna personel uygulaması (bosnapersonel) yalnızca Bosna'yı tanır.
+ * Ana uygulama (personelmakara) Bosna'yı hiç tanımaz → iki şube asla karışmaz.
+ */
+export const LOCKED_BRANCH_KEY = String(import.meta.env.VITE_LOCKED_BRANCH || '').trim().toLowerCase();
+
+export const BRANCH_FIREBASE = LOCKED_BRANCH_KEY && ALL_BRANCH_FIREBASE[LOCKED_BRANCH_KEY]
+  ? { [LOCKED_BRANCH_KEY]: ALL_BRANCH_FIREBASE[LOCKED_BRANCH_KEY] }
+  : Object.fromEntries(Object.entries(ALL_BRANCH_FIREBASE).filter(([k]) => k !== 'bosna'));
 
 export const MAKARA_HAVZAN_TABLE_COUNT = 100;
 
@@ -72,10 +96,10 @@ export const SULTAN_SECTIONS = [
   { key: 'yapma-odasi', label: 'Yapma Odası', count: 1 },
 ];
 
-const BRANCH_KEY = 'makaraBranchKey';
+const BRANCH_KEY = LOCKED_BRANCH_KEY ? `makaraBranchKey_${LOCKED_BRANCH_KEY}` : 'makaraBranchKey';
 
 /** İlk açılışta otomatik seçilen şube */
-export const DEFAULT_BRANCH_KEY = 'makara';
+export const DEFAULT_BRANCH_KEY = LOCKED_BRANCH_KEY && BRANCH_FIREBASE[LOCKED_BRANCH_KEY] ? LOCKED_BRANCH_KEY : 'makara';
 
 export function getSavedBranchKey() {
   return localStorage.getItem(BRANCH_KEY) || '';

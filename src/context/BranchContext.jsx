@@ -14,7 +14,7 @@ export function BranchProvider({ children }) {
   const initStarted = useRef(false);
 
   const branchLabel = BRANCH_FIREBASE[branchKey]?.label || branchKey;
-  const theme = getBranchTheme(branchKey || savedKey || 'makara');
+  const theme = getBranchTheme(branchKey || savedKey || DEFAULT_BRANCH_KEY);
 
   const selectBranch = useCallback(async (key) => {
     if (!BRANCH_FIREBASE[key]) return false;
@@ -50,7 +50,7 @@ export function BranchProvider({ children }) {
     root.style.setProperty('--accent-muted', theme.accentMuted);
     root.style.setProperty('--accent-ring', `${theme.accentSolid}33`);
     root.style.setProperty('--surface-base', theme.accentLight);
-    root.dataset.branch = branchKey || savedKey || 'makara';
+    root.dataset.branch = branchKey || savedKey || DEFAULT_BRANCH_KEY;
   }, [theme, branchKey, savedKey]);
 
   return (

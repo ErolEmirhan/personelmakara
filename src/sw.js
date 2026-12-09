@@ -5,7 +5,7 @@ import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { NetworkOnly, NetworkFirst } from 'workbox-strategies';
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
-import { BRANCH_FIREBASE } from './config/firebase';
+import { BRANCH_FIREBASE, DEFAULT_BRANCH_KEY } from './config/firebase';
 
 const CACHE_GENERATION = 'makara-v3';
 
@@ -90,7 +90,7 @@ registerRoute(
   })
 );
 
-const app = initializeApp(BRANCH_FIREBASE.makara.main);
+const app = initializeApp(BRANCH_FIREBASE[DEFAULT_BRANCH_KEY].main);
 const messaging = getMessaging(app);
 
 function parsePushPayload(payload) {
