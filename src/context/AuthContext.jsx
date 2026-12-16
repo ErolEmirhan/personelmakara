@@ -3,7 +3,7 @@ import { loginStaff, changeStaffPassword, stopStaffPresence, fetchStaffRecord } 
 import { SESSION_DURATION } from '../config/branch';
 import { isPwaStandalone } from '../utils/pwaStandalone';
 
-const SESSION_KEY = 'staffSession';
+const SESSION_KEY = 'staffSession_makarasur';
 const SESSION_VERSION = 2;
 const AuthContext = createContext(null);
 
@@ -12,7 +12,7 @@ function loadSession() {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const session = JSON.parse(raw);
-    if (session.version !== SESSION_VERSION) {
+    if (session.version !== SESSION_VERSION || session.branchKey !== 'makarasur') {
       localStorage.removeItem(SESSION_KEY);
       return null;
     }
@@ -47,6 +47,7 @@ export function AuthProvider({ children }) {
         SESSION_KEY,
         JSON.stringify({
           version: SESSION_VERSION,
+          branchKey: 'makarasur',
           staff: staffData,
           timestamp: Date.now(),
           rememberMe: rememberMe || isPwaStandalone(),

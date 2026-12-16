@@ -22,6 +22,7 @@ import {
 } from 'firebase/firestore';
 import {
   BRANCH_FIREBASE,
+  MAKARA_SURICI_OUTSIDE,
   buildBaseTables,
   mergeFirestoreTables,
 } from '../config/firebase';
@@ -80,7 +81,9 @@ export function isFirebaseReady() {
 
 async function doInitFirebase(branchKey) {
   const cfg = BRANCH_FIREBASE[branchKey];
-  if (!cfg) throw new Error('Geçersiz şube');
+  if (branchKey !== 'makarasur' || cfg?.main?.projectId !== 'makarasurici' || cfg.tables) {
+    throw new Error('Suriçi Firebase yapılandırması geçersiz');
+  }
 
   cleanupListeners();
 
@@ -132,12 +135,12 @@ export function getBranchKey() {
 }
 
 function requireMainDb() {
-  if (!mainDb) throw new Error('Firebase başlatılmadı');
+  if (!mainDb || currentBranchKey !== 'makarasur' || mainApp?.options?.projectId !== 'makarasurici') throw new Error('Suriçi Firebase hazır değil');
   return mainDb;
 }
 
 function requireTablesDb() {
-  if (!tablesDb) throw new Error('Firebase masalar DB başlatılmadı');
+  if (!tablesDb || currentBranchKey !== 'makarasur' || tablesApp?.options?.projectId !== 'makarasurici') throw new Error('Suriçi masa Firebase hazır değil');
   return tablesDb;
 }
 
@@ -277,6 +280,7 @@ export async function fetchStaffRecord(staffId) {
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
   const data = snap.data();
+  if (data?.branchKey && data.branchKey !== 'makarasur') return null;
   if (isStaffTombstoned(staffId, data?.password, deletionMap) || data?.deleted === true) {
     purgeStaffArtifacts([staffId]).catch(() => {});
     return null;
@@ -303,6 +307,7 @@ export async function loginStaff(password) {
   }
   const docSnap = snap.docs[0];
   const data = docSnap.data();
+  if (data?.branchKey && data.branchKey !== 'makarasur') return { success: false, error: 'Suriçi personel kaydı değil' };
   if (isStaffTombstoned(docSnap.id, pwd, deletionMap) || data?.deleted === true) {
     purgeStaffArtifacts([docSnap.id]).catch(() => {});
     return { success: false, error: 'Bu hesap silinmiş. Yöneticinize başvurun.' };
@@ -828,8 +833,8 @@ function parseSaleDateTimeForSort(sale) {
 }
 
 export function subscribeTables(branchKey, onUpdate) {
-  if (!isFirebaseReady()) {
-    console.warn('subscribeTables: Firebase henüz hazır değil');
+  if (branchKey !== 'makarasur' || !isFirebaseReady()) {
+    console.warn('subscribeTables: Suriçi Firebase henüz hazır değil');
     return () => {};
   }
 
@@ -843,6 +848,7 @@ export function subscribeTables(branchKey, onUpdate) {
   tablesUnsub = onSnapshot(
     collection(db, 'tables'),
     (snap) => {
+      for (const key of Object.keys(firestoreMap)) delete firestoreMap[key];
       snap.forEach((d) => {
         firestoreMap[d.id] = d.data();
       });
@@ -912,27 +918,43 @@ function mapTableOrderItems(data) {
   }));
 }
 
+function suriciTableRefs(tableId) {
+  const refs = [doc(requireTablesDb(), 'tables', tableId)];
+  const n = Number(String(tableId).replace('outside-', ''));
+  const legacyIndex = String(tableId).startsWith('outside-') ? MAKARA_SURICI_OUTSIDE.indexOf(n) : -1;
+  if (legacyIndex >= 0) refs.push(doc(requireTablesDb(), 'tables', `outside-${legacyIndex + 1}`));
+  return refs;
+}
+
+function pickSuriciTableItems(values) {
+  const active = values.find((v) => v?.is_occupied && Array.isArray(v.items) && v.items.length);
+  return mapTableOrderItems(active);
+}
+
 export async function getTableOrderItems(tableId) {
-  const ref = doc(requireTablesDb(), 'tables', tableId);
-  return new Promise((resolve) => {
-    const unsub = onSnapshot(ref, (snap) => {
-      unsub();
-      resolve(mapTableOrderItems(snap.data()));
-    });
-  });
+  const snapshots = await Promise.all(suriciTableRefs(tableId).map((ref) => getDoc(ref)));
+  return pickSuriciTableItems(snapshots.map((snap) => snap.data()));
 }
 
 export function subscribeTableOrderItems(tableId, onUpdate) {
   if (!tableId) return () => {};
-  const ref = doc(requireTablesDb(), 'tables', tableId);
-  return onSnapshot(
+  const refs = suriciTableRefs(tableId);
+  const values = refs.map(() => null);
+  const unsubs = refs.map((ref, index) => onSnapshot(
     ref,
-    (snap) => onUpdate(mapTableOrderItems(snap.data())),
-    () => onUpdate([])
-  );
+    (snap) => {
+      values[index] = snap.data();
+      onUpdate(pickSuriciTableItems(values));
+    },
+    () => { values[index] = null; onUpdate(pickSuriciTableItems(values)); }
+  ));
+  return () => unsubs.forEach((unsub) => unsub());
 }
 
 export async function submitMobileOrder({ items, tableId, tableName, tableType, orderNote, staffId, staffName }) {
+  const table = buildBaseTables('makarasur').find((t) => t.id === tableId);
+  if (!table || table.type !== tableType) throw new Error('Geçersiz Suriçi masası');
+  tableName = table.name;
   const totalAmount = items.reduce(
     (s, i) => s + (i.isGift ? 0 : (Number(i.price) || 0) * (Number(i.quantity) || 0)),
     0
@@ -1306,12 +1328,12 @@ const MOBILE_QUEUE_COLLECTION = 'mobile_orders';
 
 export async function submitMobileAction(action) {
   const payload = {
+    ...action,
     status: 'pending',
-    branchKey: currentBranchKey,
+    branchKey: 'makarasur',
     source: 'pwa',
     queueKind: 'action',
     createdAt: serverTimestamp(),
-    ...action,
   };
   const ref = await addDoc(collection(requireTablesDb(), MOBILE_QUEUE_COLLECTION), payload);
   return { success: true, actionDocId: ref.id };

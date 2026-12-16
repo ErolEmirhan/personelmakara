@@ -11,8 +11,10 @@ const appVersion =
   process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ||
   `local-${Date.now().toString(36)}`;
 
-const lockedBranch = String(process.env.VITE_LOCKED_BRANCH || '').trim().toLowerCase();
-const isBosna = lockedBranch === 'bosna';
+// Bu branch yalnızca Suriçi için build edilir. Yanlış Vercel ayarı build'i durdurur.
+if (process.env.VITE_LOCKED_BRANCH && process.env.VITE_LOCKED_BRANCH !== 'makarasur') {
+  throw new Error('Bu dağıtım sadece makarasur şubesini kabul eder');
+}
 
 export default defineConfig(({ mode }) => ({
   define: {
@@ -25,10 +27,8 @@ export default defineConfig(({ mode }) => ({
       name: 'makara-build-version',
       transformIndexHtml(html) {
         const out = html.replaceAll('__MAKARA_BUILD_VERSION__', appVersion);
-        return isBosna
-          ? out.replace('<title>MAKARA Mobil</title>', '<title>MAKARA Bosna Personel</title>')
-              .replace('content="MAKARA Personel"', 'content="Bosna Personel"')
-          : out;
+        return out.replace('<title>MAKARA Mobil</title>', '<title>MAKARA Suriçi Personel</title>')
+          .replace('content="MAKARA Personel"', 'content="Suriçi Personel"');
       },
     },
     legacy({
@@ -53,9 +53,9 @@ export default defineConfig(({ mode }) => ({
       },
       includeAssets: ['icons/*.png', 'icons/*.svg', 'logo.png', 'makara.png', 'sounds/*.wav'],
       manifest: {
-        name: isBosna ? 'MAKARA Bosna Mobil Sipariş' : 'MAKARA Mobil Sipariş',
-        short_name: isBosna ? 'Bosna Personel' : 'MAKARA Personel',
-        id: isBosna ? '/?app=bosna' : undefined,
+        name: 'MAKARA Suriçi Mobil Sipariş',
+        short_name: 'Suriçi Personel',
+        id: '/?app=makarasur',
         description: 'MAKARA Satış Sistemi - Mobil Personel Arayüzü',
         theme_color: '#ffffff',
         background_color: '#ffffff',

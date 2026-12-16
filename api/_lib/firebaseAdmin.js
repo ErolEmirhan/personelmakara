@@ -1,8 +1,8 @@
 import admin from 'firebase-admin';
 
-const CREDENTIAL_ENV_BY_BRANCH = {
-  makara: 'FIREBASE_ADMIN_CREDENTIALS_MAKARA',
-};
+// Suriçi için ayrı yönetici/FCM servisi henüz yapılandırılmadı.
+// Havzan veya başka bir şubenin yönetici kimlik bilgilerini bu dağıtımda kullanma.
+const CREDENTIAL_ENV_BY_BRANCH = Object.freeze({});
 
 const initialized = new Map();
 

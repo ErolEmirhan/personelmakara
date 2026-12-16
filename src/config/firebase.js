@@ -1,26 +1,7 @@
-/** Şube Firebase yapılandırmaları — masaüstü electron/main.js ile aynı projeler */
-
-const ALL_BRANCH_FIREBASE = {
-  makara: {
-    key: 'makara',
-    label: 'Makara Havzan',
-    main: {
-      apiKey: 'AIzaSyCdf-c13e0wCafRYHXhIls1epJgD1RjPUA',
-      authDomain: 'makara-16344.firebaseapp.com',
-      projectId: 'makara-16344',
-      storageBucket: 'makara-16344.firebasestorage.app',
-      messagingSenderId: '216769654742',
-      appId: '1:216769654742:web:16792742d4613f4269be77',
-    },
-    tables: {
-      apiKey: 'AIzaSyDu_NUrgas4wZ_wdfAYE-DgxqTpb7vKxyo',
-      authDomain: 'makaramasalar.firebaseapp.com',
-      projectId: 'makaramasalar',
-      storageBucket: 'makaramasalar.firebasestorage.app',
-      messagingSenderId: '840151572206',
-      appId: '1:840151572206:web:0afaf93deea636309e5dff',
-    },
-  },
+/** Suriçi personel dağıtımı: başka şube ayarı içermez ve ortam değişkeniyle açılamaz. */
+export const LOCKED_BRANCH_KEY = 'makarasur';
+export const DEFAULT_BRANCH_KEY = LOCKED_BRANCH_KEY;
+export const BRANCH_FIREBASE = Object.freeze({
   makarasur: {
     key: 'makarasur',
     label: 'Makara Suriçi',
@@ -34,44 +15,7 @@ const ALL_BRANCH_FIREBASE = {
     },
     tables: null, // aynı proje
   },
-  sultansomati: {
-    key: 'sultansomati',
-    label: 'Sultan Somatı',
-    main: {
-      apiKey: 'AIzaSyB_sSvCgbWC4HYKufueqfoDmbBS4SHlUnA',
-      authDomain: 'sultansomati-5a3e9.firebaseapp.com',
-      projectId: 'sultansomati-5a3e9',
-      storageBucket: 'sultansomati-5a3e9.firebasestorage.app',
-      messagingSenderId: '166037373406',
-      appId: '1:166037373406:web:ed1c3724085446ae0d1d4f',
-    },
-    tables: null,
-  },
-  // Makara Bosna: yalnızca Bosna'ya kilitli ayrı deploy'da (VITE_LOCKED_BRANCH=bosna) görünür
-  bosna: {
-    key: 'bosna',
-    label: 'Makara Bosna',
-    main: {
-      apiKey: 'AIzaSyAB5ukAtqXgAmzbqmQNPT9PQkFgoN5EE1E',
-      authDomain: 'makara-202a7.firebaseapp.com',
-      projectId: 'makara-202a7',
-      storageBucket: 'makara-202a7.firebasestorage.app',
-      messagingSenderId: '441625266986',
-      appId: '1:441625266986:web:57c9439945b88840872c53',
-    },
-    tables: null, // aynı proje
-  },
-};
-
-/**
- * Kilitli şube: Bosna personel uygulaması (bosnapersonel) yalnızca Bosna'yı tanır.
- * Ana uygulama (personelmakara) Bosna'yı hiç tanımaz → iki şube asla karışmaz.
- */
-export const LOCKED_BRANCH_KEY = String(import.meta.env.VITE_LOCKED_BRANCH || '').trim().toLowerCase();
-
-export const BRANCH_FIREBASE = LOCKED_BRANCH_KEY && ALL_BRANCH_FIREBASE[LOCKED_BRANCH_KEY]
-  ? { [LOCKED_BRANCH_KEY]: ALL_BRANCH_FIREBASE[LOCKED_BRANCH_KEY] }
-  : Object.fromEntries(Object.entries(ALL_BRANCH_FIREBASE).filter(([k]) => k !== 'bosna'));
+});
 
 export const MAKARA_HAVZAN_TABLE_COUNT = 100;
 
@@ -81,6 +25,7 @@ export const MAKARA_HAVZAN_ZONES = [
   { key: 'disari', label: 'Dışarı', min: 20, max: 79, accent: 'amber' },
   { key: 'bahce', label: 'Bahçe', min: 80, max: 100, accent: 'emerald' },
 ];
+export const MAKARA_SURICI_ACTIVE_OUTSIDE_COUNT = 11;
 export const MAKARA_SURICI_OUTSIDE = [
   61, 62, 63, 64, 65, 66, 67, 68, 71, 72, 73, 74, 75, 76, 77, 78,
   81, 82, 83, 84, 85, 86, 87, 88,
@@ -103,17 +48,18 @@ export const SULTAN_SECTIONS = [
 const BRANCH_KEY = LOCKED_BRANCH_KEY ? `makaraBranchKey_${LOCKED_BRANCH_KEY}` : 'makaraBranchKey';
 
 /** İlk açılışta otomatik seçilen şube */
-export const DEFAULT_BRANCH_KEY = LOCKED_BRANCH_KEY && BRANCH_FIREBASE[LOCKED_BRANCH_KEY] ? LOCKED_BRANCH_KEY : 'makara';
 
 export function getSavedBranchKey() {
-  return localStorage.getItem(BRANCH_KEY) || '';
+  return LOCKED_BRANCH_KEY;
 }
 
 export function saveBranchKey(key) {
+  if (key !== LOCKED_BRANCH_KEY) throw new Error('Bu uygulama sadece Suriçi içindir');
   localStorage.setItem(BRANCH_KEY, key);
 }
 
 export function buildBaseTables(branchKey) {
+  if (branchKey !== LOCKED_BRANCH_KEY) throw new Error('Geçersiz Suriçi şubesi');
   if (branchKey === 'sultansomati') {
     const list = [];
     for (const sec of SULTAN_SECTIONS) {
@@ -160,22 +106,37 @@ export function buildBaseTables(branchKey) {
       tables.push({ id: `inside-${i}`, number: i, type: 'inside', name: `Masa ${i}`, hasOrder: false });
     }
     if (isSurici || isBosna) {
-      (isBosna ? MAKARA_BOSNA_OUTSIDE : MAKARA_SURICI_OUTSIDE).forEach((num) => {
-        tables.push({ id: `outside-${num}`, number: num, type: 'outside', name: `Masa ${num}`, hasOrder: false });
+      (isBosna ? MAKARA_BOSNA_OUTSIDE : MAKARA_SURICI_OUTSIDE.slice(0, MAKARA_SURICI_ACTIVE_OUTSIDE_COUNT)).forEach((num, index) => {
+        const display = isSurici ? index + 1 : num;
+        tables.push({ id: `outside-${num}`, number: display, type: 'outside', name: isSurici ? `Dış Masa ${display}` : `Masa ${display}`, hasOrder: false });
       });
     }
   }
 
   for (let i = 1; i <= 5; i++) {
     tables.push({ id: `package-inside-${i}`, number: i, type: 'inside', name: `Paket ${i}`, hasOrder: false });
-    tables.push({ id: `package-outside-${i}`, number: i, type: 'outside', name: `Paket ${i}`, hasOrder: false });
+    tables.push({ id: `package-outside-${i}`, number: i + 5, type: 'outside', name: `Paket ${i + 5}`, hasOrder: false });
   }
   return tables;
 }
 
 export function mergeFirestoreTables(baseTables, firestoreMap) {
-  return baseTables.map((t) => {
-    const remote = firestoreMap[t.id];
+  const tables = [...baseTables];
+  MAKARA_SURICI_OUTSIDE.forEach((num, index) => {
+    if (index < MAKARA_SURICI_ACTIVE_OUTSIDE_COUNT) return;
+    const id = `outside-${num}`;
+    const oldId = `outside-${index + 1}`;
+    if (firestoreMap[id]?.is_occupied || firestoreMap[oldId]?.is_occupied) {
+      tables.push({ id, number: index + 1, type: 'outside', name: `Eski Dış Masa ${index + 1}`, hasOrder: false });
+    }
+  });
+  return tables.map((t) => {
+    const idNumber = Number(t.id.replace('outside-', ''));
+    const idx = t.id.startsWith('outside-') ? MAKARA_SURICI_OUTSIDE.indexOf(idNumber) : -1;
+    const legacyId = idx >= 0 ? `outside-${idx + 1}` : null;
+    const legacy = legacyId ? firestoreMap[legacyId] : null;
+    const canonical = firestoreMap[t.id];
+    const remote = canonical?.is_occupied ? canonical : (legacy?.is_occupied ? legacy : canonical);
     if (!remote) return t;
     const occupied = remote.is_occupied === true && Array.isArray(remote.items) && remote.items.length > 0;
     return {
@@ -183,7 +144,8 @@ export function mergeFirestoreTables(baseTables, firestoreMap) {
       is_occupied: remote.is_occupied === true,
       hasOrder: occupied,
       orderTotal: occupied ? (Number(remote.total_amount) || 0) : null,
-      name: remote.table_name || t.name,
+      name: t.name,
+      legacyCustomerName: remote.table_name && remote.table_name !== t.name ? remote.table_name : null,
       items: occupied ? remote.items : [],
       order_id: remote.order_id ?? null,
     };
