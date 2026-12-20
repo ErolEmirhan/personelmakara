@@ -44,7 +44,7 @@ export function LoginScreen() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!password.trim()) return;
-    await login(password, rememberMe);
+    await login(password.trim(), rememberMe);
   };
 
   return (
@@ -118,8 +118,11 @@ export function LoginScreen() {
                         onFocus={() => setFocused(true)}
                         onBlur={() => setFocused(false)}
                         placeholder="Personel şifresi"
-                        maxLength={20}
+                        maxLength={128}
                         autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         className="w-full pl-12 pr-12 py-[15px] rounded-[18px] border text-slate-900 placeholder:text-slate-400 text-[16px] font-medium transition-all focus:outline-none"
                         style={{
                           borderColor: focused ? accent : '#e8edf3',
