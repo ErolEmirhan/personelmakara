@@ -25,15 +25,24 @@ function resolveAppVersion(fallbackVersion) {
 }
 
 async function purgeAllCaches() {
-  if (!('caches' in window)) return;
-  const keys = await caches.keys();
-  await Promise.all(keys.map((key) => caches.delete(key)));
+  try {
+    if (!('caches' in window)) return;
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
+  } catch {
+    // Safari/iOS bazı PWA ve gizli sekme bağlamlarında CacheStorage'ı reddedebilir.
+  }
 }
 
 async function unregisterAllServiceWorkers() {
-  if (!('serviceWorker' in navigator)) return;
-  const registrations = await navigator.serviceWorker.getRegistrations();
-  await Promise.all(registrations.map((reg) => reg.unregister()));
+  try {
+    if (!('serviceWorker' in navigator)) return [];
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    return await Promise.all(registrations.map((reg) => reg.unregister().catch(() => false)));
+  } catch {
+    // Service Worker erişimi engellense bile uygulamanın açılmasını durdurma.
+    return [];
+  }
 }
 
 function stripRecoveryParams(url) {
@@ -48,26 +57,35 @@ function stripRecoveryParams(url) {
 }
 
 /**
- * Eski /mobile/ SW, sürüm sıçraması veya reset-sw ile bozuk önbellek — tam sıfırlama.
- * Normal deploy'lar network-first shell + soft reload ile hallolur (registerUpdates).
+ * Eski /mobile/ SW, sürüm sıçraması veya reset-sw ile bozuk önbellek — güvenli sıfırlama.
+ * iOS Safari CacheStorage/ServiceWorker erişimini reddederse uygulama yine açılır.
  */
 export async function migrateServiceWorkerCache(fallbackVersion) {
+  const appVersion = resolveAppVersion(fallbackVersion);
+  const forceReset = new URLSearchParams(window.location.search).get('reset-sw') === '1';
+
   if (!('serviceWorker' in navigator)) {
-    writeStoredVersion(resolveAppVersion(fallbackVersion));
+    if (forceReset) {
+      await purgeAllCaches();
+      try {
+        localStorage.removeItem(APP_VERSION_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
+    writeStoredVersion(appVersion);
     return;
   }
 
-  const forceReset = new URLSearchParams(window.location.search).get('reset-sw') === '1';
   if (forceReset) {
     await unregisterAllServiceWorkers();
     await purgeAllCaches();
-    writeStoredVersion(resolveAppVersion(fallbackVersion));
+    writeStoredVersion(appVersion);
     return;
   }
 
-  const appVersion = resolveAppVersion(fallbackVersion);
   const previousVersion = readStoredVersion();
-  const versionChanged = previousVersion && previousVersion !== appVersion;
+  const versionChanged = !!previousVersion && previousVersion !== appVersion;
 
   let remoteVersion = null;
   try {
@@ -77,14 +95,26 @@ export async function migrateServiceWorkerCache(fallbackVersion) {
   }
 
   const localMetaVersion = readMetaBuildVersion();
-  const remoteMismatch = remoteVersion && localMetaVersion && remoteVersion !== localMetaVersion;
-  const storedMismatch = remoteVersion && previousVersion && remoteVersion !== previousVersion;
+  const remoteMismatch = !!(remoteVersion && localMetaVersion && remoteVersion !== localMetaVersion);
+  const storedMismatch = !!(remoteVersion && previousVersion && remoteVersion !== previousVersion);
 
-  const registrations = await navigator.serviceWorker.getRegistrations();
+  let registrations = [];
+  try {
+    registrations = await navigator.serviceWorker.getRegistrations();
+  } catch {
+    // Safari güvenlik kısıtlaması: temizleme kontrolünü atla, boot devam etsin.
+    writeStoredVersion(remoteVersion || appVersion);
+    return;
+  }
+
   const isRootDeploy = !window.location.pathname.startsWith('/mobile');
   const hasLegacyScope = registrations.some((reg) => {
-    const scopePath = new URL(reg.scope).pathname;
-    return isRootDeploy && scopePath.includes('/mobile');
+    try {
+      const scopePath = new URL(reg.scope).pathname;
+      return isRootDeploy && scopePath.includes('/mobile');
+    } catch {
+      return false;
+    }
   });
 
   const shouldReset = versionChanged || remoteMismatch || storedMismatch || hasLegacyScope;
@@ -95,9 +125,7 @@ export async function migrateServiceWorkerCache(fallbackVersion) {
 
   try {
     const active = registrations.find((r) => r.active)?.active;
-    if (active) {
-      active.postMessage({ type: 'PURGE_CACHES' });
-    }
+    active?.postMessage({ type: 'PURGE_CACHES' });
   } catch {
     /* ignore */
   }
@@ -115,6 +143,11 @@ export async function migrateServiceWorkerCache(fallbackVersion) {
     sessionStorage.removeItem(MIGRATION_RELOAD_KEY);
     window.location.replace(stripRecoveryParams(window.location.href));
   } catch {
-    hardReloadWithCacheBust();
+    // sessionStorage da iOS'ta engellenebilir; sonsuz reload yerine normal açılışa izin ver.
+    try {
+      window.location.replace(stripRecoveryParams(window.location.href));
+    } catch {
+      /* boot devam eder */
+    }
   }
 }
