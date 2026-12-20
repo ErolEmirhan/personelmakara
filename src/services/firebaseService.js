@@ -28,6 +28,7 @@ import {
 } from '../config/firebase';
 import { getBranchTheme, YAN_URUNLER_CATEGORY_ID } from '../config/branch';
 import { canSendStaffAnnouncements } from '../utils/staffRole';
+import { normalizeStaffPassword, findStaffPasswordMatches } from '../utils/staffPassword';
 import { normalizeProductImage } from './productImageCache';
 import {
   buildProductDetailProfile,
@@ -183,7 +184,8 @@ async function fetchStaffDeletionMap() {
     byId.add(d.id);
     const data = d.data();
     if (data?.staffId != null) byId.add(String(data.staffId));
-    if (data?.password) byPassword.add(String(data.password));
+    const deletedPassword = normalizeStaffPassword(data?.password);
+    if (deletedPassword) byPassword.add(deletedPassword);
   });
   return { byId, byPassword };
 }
@@ -290,22 +292,28 @@ export async function fetchStaffRecord(staffId) {
 
 export async function loginStaff(password) {
   const db = requireMainDb();
-  const pwd = password.toString();
+  const pwd = normalizeStaffPassword(password);
+  if (!pwd) return { success: false, error: 'Personel şifresini girin' };
+
   const deletionMap = await fetchStaffDeletionMap();
   if (deletionMap.byPassword.has(pwd)) {
     return { success: false, error: 'Bu hesap silinmiş. Yöneticinize başvurun.' };
   }
 
-  const q = query(collection(db, 'staff'), where('password', '==', pwd));
-  const snap = await getDocs(q);
-  if (snap.empty) return { success: false, error: 'Şifre hatalı' };
-  if (snap.docs.length > 1) {
+  // Eski kasa kayıtlarında password alanı bazen sayı, bazen metin olarak yazılmış.
+  // Firestore'da tür bazlı eşitlik bu iki kaydı eşleştirmediği için tüm küçük
+  // personel listesini normalize ederek tara; boşluk ve sayı/metin farkı login'i bozmasın.
+  const snap = await getDocs(collection(db, 'staff'));
+  const matches = findStaffPasswordMatches(snap.docs, pwd);
+  if (matches.length === 0) return { success: false, error: 'Şifre hatalı' };
+  if (matches.length > 1) {
     return {
       success: false,
       error: 'Bu şifre birden fazla personele kayıtlı. Yöneticinizden benzersiz şifre isteyin.',
     };
   }
-  const docSnap = snap.docs[0];
+
+  const docSnap = matches[0];
   const data = docSnap.data();
   if (data?.branchKey && data.branchKey !== 'makarasur') return { success: false, error: 'Suriçi personel kaydı değil' };
   if (isStaffTombstoned(docSnap.id, pwd, deletionMap) || data?.deleted === true) {
