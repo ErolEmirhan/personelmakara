@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BranchProvider, useBranch } from './context/BranchContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppProvider } from './context/AppContext';
@@ -8,8 +9,15 @@ import { MainScreen } from './screens/MainScreen';
 import { AppUpdateHost } from './components/ui/AppUpdateHost';
 
 function AppRouter() {
-  const { configured, connecting } = useBranch();
-  const { phase } = useAuth();
+  const { configured, connecting, branchKey } = useBranch();
+  const { phase, completeSplash } = useAuth();
+  const skipSplash = branchKey === 'bosna';
+
+  // MainScreen already loads the catalog and initializes notifications.
+  // Bosna can show the real screen immediately, with its normal loading states.
+  useEffect(() => {
+    if (configured && skipSplash && phase === 'splash') completeSplash();
+  }, [configured, skipSplash, phase, completeSplash]);
 
   if (!configured) {
     if (connecting) {
@@ -22,7 +30,7 @@ function AppRouter() {
     return <BranchSetup />;
   }
   if (phase === 'login') return <LoginScreen />;
-  if (phase === 'splash') return <SplashScreen />;
+  if (phase === 'splash' && !skipSplash) return <SplashScreen />;
   return <MainScreen />;
 }
 
