@@ -28,7 +28,7 @@ function PlaceholderArt({ accentSolid, compact = false }) {
   );
 }
 
-export function ProductCard({ product, onAdd, compact = false }) {
+export function ProductCard({ product, onAdd, compact = false, quantity = 0, fullName = false }) {
   const { theme } = useBranch();
   const [justAdded, setJustAdded] = useState(false);
   const outOfStock = product.trackStock && product.stock <= 0;
@@ -36,6 +36,7 @@ export function ProductCard({ product, onAdd, compact = false }) {
   const [failedImages, setFailedImages] = useState([]);
   const imageSrc = [product.imageSrc, product.fallbackImageSrc].find((url) => url && !failedImages.includes(url));
   const price = Number(product.price).toFixed(2);
+  const inCart = quantity > 0;
 
   const handleAdd = () => {
     if (outOfStock) return;
@@ -49,14 +50,16 @@ export function ProductCard({ product, onAdd, compact = false }) {
       type="button"
       onClick={handleAdd}
       disabled={outOfStock}
-      className={`group relative flex flex-col w-full min-w-0 bg-white overflow-hidden text-left transition-all duration-ui ease-premium border border-slate-100/90 shadow-card disabled:cursor-not-allowed ${
+      className={`group relative flex flex-col w-full h-full min-w-0 bg-white overflow-hidden text-left transition-all duration-ui ease-premium shadow-card disabled:cursor-not-allowed ${
+        inCart ? 'border-2 border-emerald-600 ring-1 ring-emerald-400' : fullName ? 'border-2 border-slate-100/90' : 'border border-slate-100/90'
+      } ${
         compact ? 'rounded-xl' : 'rounded-[1.35rem]'
       } ${
         outOfStock
           ? 'opacity-75'
-          : 'active:scale-[0.98] hover:shadow-card-hover hover:border-slate-200/90'
+          : `active:scale-[0.98] hover:shadow-card-hover ${inCart ? 'hover:border-emerald-600' : 'hover:border-slate-200/90'}`
       }`}
-      aria-label={`${product.name} — ${price} ₺`}
+      aria-label={`${product.name} — ${price} ₺${inCart ? `, sepette ${quantity} adet` : ''}`}
     >
       <div className={`relative w-full overflow-hidden bg-gray-100 ${compact ? 'aspect-square' : 'aspect-[5/4]'}`}>
         {imageSrc ? (
@@ -102,22 +105,26 @@ export function ProductCard({ product, onAdd, compact = false }) {
           </div>
         )}
 
-        {!outOfStock && (
+        {(!outOfStock || inCart) && (
           <span
-            className={`absolute z-[2] rounded-full bg-gradient-to-br ${theme.accent} text-white shadow-lg shadow-black/20 flex items-center justify-center ring-2 ring-white/90 transition-transform duration-ui ease-premium group-active:scale-90 ${
-              compact ? 'bottom-1.5 right-1.5 w-7 h-7' : 'bottom-2.5 right-2.5 w-9 h-9'
+            className={`absolute z-[4] rounded-full ${inCart ? 'bg-emerald-600' : `bg-gradient-to-br ${theme.accent}`} text-white shadow-lg shadow-black/20 flex items-center justify-center ring-2 ring-white/90 transition-transform duration-ui ease-premium group-active:scale-90 ${
+              compact ? 'bottom-1.5 right-1.5 min-w-7 h-7 px-1.5' : 'bottom-2.5 right-2.5 min-w-9 h-9 px-2'
             } ${justAdded ? 'animate-add-pulse' : ''}`}
             aria-hidden
           >
-            <svg className={compact ? 'w-4 h-4' : 'w-5 h-5'} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
+            {inCart ? (
+              <span className="font-black text-base leading-none tabular-nums">{quantity}</span>
+            ) : (
+              <svg className={compact ? 'w-4 h-4' : 'w-5 h-5'} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+            )}
           </span>
         )}
       </div>
 
       <div className={`flex flex-col flex-1 min-w-0 ${compact ? 'px-1.5 pt-1.5 pb-2 gap-0.5' : 'px-3 pt-3 pb-3.5 gap-1.5'}`}>
-        <h3 className={`font-semibold text-gray-900 line-clamp-2 ${
+        <h3 className={`font-semibold text-gray-900 ${fullName ? 'whitespace-normal break-words [overflow-wrap:anywhere]' : 'line-clamp-2'} ${
           compact ? 'text-[10px] leading-tight min-h-[1.65rem]' : 'text-[13px] leading-snug min-h-[2.35rem]'
         }`}>
           {product.name}

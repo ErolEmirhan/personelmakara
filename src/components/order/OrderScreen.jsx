@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, useEffect } from 'react';
+import { useLayoutEffect, useMemo, useState, useEffect, useRef } from 'react';
 import { useBranch } from '../../context/BranchContext';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -16,6 +16,8 @@ import {
   needsCoffeeSugarModal,
 } from '../../utils/productOptions';
 import { sortProductsByPreference } from '../../utils/productOrder';
+import { getCartProductQuantities } from '../../utils/cartProductQuantities';
+import { useVisiblePanelHeight } from '../../hooks/useVisiblePanelHeight';
 import {
   getBestSellersEnabled,
   invalidateBestSellersCache,
@@ -32,8 +34,13 @@ export function OrderScreen() {
   const {
     categories, products, selectedCategory, setSelectedCategory,
     searchQuery, setSearchQuery, addToCart, goBackToTables,
-    currentOrderItems, loading, selectedTable, showToast,
+    currentOrderItems, loading, selectedTable, showToast, cart,
   } = useApp();
+  const isBosna = branchKey === 'bosna';
+  const panelRef = useRef(null);
+  const productListRef = useRef(null);
+  const visiblePanelHeight = useVisiblePanelHeight(panelRef, isBosna);
+  const cartQuantities = useMemo(() => getCartProductQuantities(cart), [cart]);
   const [cancelItem, setCancelItem] = useState(null);
   const [bulkCancelItems, setBulkCancelItems] = useState(null);
   const [coffeeProduct, setCoffeeProduct] = useState(null);
@@ -112,6 +119,10 @@ export function OrderScreen() {
     window.scrollTo(0, 0);
   }, [selectedTable?.id]);
 
+  useLayoutEffect(() => {
+    if (isBosna && productListRef.current) productListRef.current.scrollTop = 0;
+  }, [isBosna, selectedCategory, searchQuery, selectedTable?.id]);
+
   const filteredProducts = useMemo(() => {
     const list = Array.isArray(products) ? products : [];
     const q = searchQuery.trim().toLowerCase();
@@ -145,8 +156,9 @@ export function OrderScreen() {
 
   return (
     <div
+      ref={panelRef}
       className="flex overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100/80"
-      style={{ height: ORDER_PANEL_HEIGHT }}
+      style={{ height: visiblePanelHeight == null ? ORDER_PANEL_HEIGHT : `max(0px, calc(${visiblePanelHeight}px - env(safe-area-inset-bottom, 0px)))` }}
     >
       <CategorySidebar
         categories={categories}
@@ -196,7 +208,7 @@ export function OrderScreen() {
           </div>
         </header>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
+        <div ref={productListRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-hide" style={{ WebkitOverflowScrolling: 'touch' }}>
           <div className="px-3 pt-2">
             <ExistingOrdersPanel
               items={currentOrderItems}
@@ -228,10 +240,10 @@ export function OrderScreen() {
               {filteredProducts.map((product, index) => (
                 <div
                   key={`${product.id}-${index}`}
-                  className="animate-stagger-in opacity-0 min-w-0"
+                  className="animate-stagger-in opacity-0 min-w-0 flex"
                   style={{ animationDelay: `${Math.min(index, 11) * 35}ms` }}
                 >
-                  <ProductCard product={product} onAdd={handleProductAdd} />
+                  <ProductCard product={product} onAdd={handleProductAdd} fullName={isBosna} quantity={isBosna ? cartQuantities.get(String(product.id)) || 0 : 0} />
                 </div>
               ))}
             </div>
