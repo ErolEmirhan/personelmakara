@@ -17,6 +17,7 @@ import {
 } from '../../utils/productOptions';
 import { sortProductsByPreference } from '../../utils/productOrder';
 import { getCartProductQuantities } from '../../utils/cartProductQuantities';
+import { buildProductSearchIndex, searchProducts } from '../../utils/smartProductSearch';
 import { useVisiblePanelHeight } from '../../hooks/useVisiblePanelHeight';
 import {
   getBestSellersEnabled,
@@ -123,10 +124,13 @@ export function OrderScreen() {
     if (isBosna && productListRef.current) productListRef.current.scrollTop = 0;
   }, [isBosna, selectedCategory, searchQuery, selectedTable?.id]);
 
+  const productSearchIndex = useMemo(() => isBosna ? buildProductSearchIndex(products) : [], [isBosna, products]);
+
   const filteredProducts = useMemo(() => {
     const list = Array.isArray(products) ? products : [];
     const q = searchQuery.trim().toLowerCase();
     if (q) {
+      if (isBosna) return searchProducts(productSearchIndex, searchQuery);
       return list.filter((p) => String(p?.name || '').toLowerCase().includes(q));
     }
     if (selectedCategory && isBestSellersCategory(selectedCategory)) {
@@ -141,6 +145,8 @@ export function OrderScreen() {
     products,
     selectedCategory,
     searchQuery,
+    isBosna,
+    productSearchIndex,
     staff?.id,
     branchKey,
     menuOrderVersion,
