@@ -136,7 +136,9 @@ export function Cart() {
       }
 
       hapticSuccess();
-      showToast('success', 'Sipariş Gönderildi', 'Kasaya iletildi, yazdırılıyor...');
+      if (branchKey !== 'bosna') {
+        showToast('success', 'Sipariş Gönderildi', 'Kasaya iletildi, yazdırılıyor...');
+      }
       finalizeSentOrder(tableId);
 
       // Bosna'da sadece başarıyla kaydedilen siparişten sonra beklemeden masalara dön.
