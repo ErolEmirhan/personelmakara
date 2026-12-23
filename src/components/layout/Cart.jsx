@@ -5,13 +5,17 @@ import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useBackHandler } from '../../hooks/useBackButton';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
+import { hasDessertTogetherNote, toggleDessertTogetherNote } from '../../utils/orderNote';
 import { hapticSuccess } from '../../utils/haptic';
 
-function CartItemThumb({ imageSrc, name, accent }) {
-  if (imageSrc) {
+function CartItemThumb({ imageSrc, fallbackImageSrc, name, accent }) {
+  const [failedImages, setFailedImages] = useState([]);
+  const src = [imageSrc, fallbackImageSrc].find((url) => url && !failedImages.includes(url));
+  if (src) {
     return (
       <img
-        src={imageSrc}
+        src={src}
+        onError={() => setFailedImages((prev) => [...prev, src])}
         alt=""
         className="w-12 h-12 rounded-xl object-cover shrink-0 ring-2 ring-white shadow-sm bg-gray-100"
       />
@@ -30,7 +34,7 @@ function CartItemThumb({ imageSrc, name, accent }) {
 }
 
 export function Cart() {
-  const { theme } = useBranch();
+  const { theme, branchKey } = useBranch();
   const { staff } = useAuth();
   const {
     cart, cartTotal, cartCount, cartBump, screen,
@@ -162,6 +166,7 @@ export function Cart() {
     }
   };
 
+  const dessertTogether = hasDessertTogetherNote(orderNote);
   const tableLabel = selectedTable?.name || `Masa ${selectedTable?.number ?? ''}`;
 
   const sheet = cartOpen && typeof document !== 'undefined'
@@ -216,7 +221,7 @@ export function Cart() {
                     className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-slate-100 shadow-sm animate-stagger-in opacity-0"
                     style={{ animationDelay: `${index * 40}ms` }}
                   >
-                    <CartItemThumb imageSrc={item.imageSrc} name={item.name} accent={theme.accent} />
+                    <CartItemThumb imageSrc={item.imageSrc} fallbackImageSrc={item.fallbackImageSrc} name={item.name} accent={theme.accent} />
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-sm text-gray-900 leading-snug">
                         {item.name}
@@ -280,6 +285,26 @@ export function Cart() {
                   {orderNote ? `📝 ${orderNote}` : '📝 Sipariş notu ekle'}
                 </span>
               </button>
+              {branchKey === 'bosna' && (
+                <button
+                  type="button"
+                  aria-pressed={dessertTogether}
+                  disabled={sending}
+                  onClick={() => setOrderNote(toggleDessertTogetherNote)}
+                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 text-sm font-semibold transition-colors active:scale-[0.99] disabled:opacity-50 ${
+                    dessertTogether
+                      ? 'border-emerald-500 bg-emerald-100 text-emerald-800'
+                      : 'border-slate-200 bg-white text-slate-600'
+                  }`}
+                >
+                  <span aria-hidden="true" className={`w-5 h-5 rounded-md border-2 flex items-center justify-center ${
+                    dessertTogether ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white'
+                  }`}>
+                    {dessertTogether && '✓'}
+                  </span>
+                  Tatlıyla beraber
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleSend}

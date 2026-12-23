@@ -33,7 +33,8 @@ export function ProductCard({ product, onAdd, compact = false }) {
   const [justAdded, setJustAdded] = useState(false);
   const outOfStock = product.trackStock && product.stock <= 0;
   const lowStock = product.trackStock && product.stock > 0 && product.stock <= 5;
-  const imageSrc = product.imageSrc || null;
+  const [failedImages, setFailedImages] = useState([]);
+  const imageSrc = [product.imageSrc, product.fallbackImageSrc].find((url) => url && !failedImages.includes(url));
   const price = Number(product.price).toFixed(2);
 
   const handleAdd = () => {
@@ -61,6 +62,7 @@ export function ProductCard({ product, onAdd, compact = false }) {
         {imageSrc ? (
           <img
             src={imageSrc}
+            onError={() => setFailedImages((prev) => [...prev, imageSrc])}
             alt=""
             loading="lazy"
             decoding="async"

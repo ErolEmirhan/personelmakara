@@ -1,3 +1,5 @@
+import { resolveBosnaMenuImage, bosnaMenuPlaceholder } from './bosnaMenuImages';
+
 /** Firebase / önbellekten gelen katalog verisini render-safe hale getirir */
 
 export function sanitizeCategory(raw) {
@@ -42,7 +44,7 @@ export function sanitizeProduct(raw) {
   };
 }
 
-export function sanitizeCatalog(categories = [], products = []) {
+export function sanitizeCatalog(categories = [], products = [], branchKey) {
   const safeCategories = (Array.isArray(categories) ? categories : [])
     .map(sanitizeCategory)
     .filter(Boolean);
@@ -52,5 +54,19 @@ export function sanitizeCatalog(categories = [], products = []) {
     .map(sanitizeProduct)
     .filter((p) => p && (p.category_id == null || validCategoryIds.has(p.category_id)));
 
+  if (branchKey === 'bosna') {
+    const names = new Map(safeCategories.map((c) => [c.id, c.name]));
+    return {
+      categories: safeCategories,
+      products: safeProducts.map((p) => {
+        const fallbackImageSrc = resolveBosnaMenuImage(p, names.get(p.category_id)) || bosnaMenuPlaceholder;
+        // Eski katalog önbelleğindeki yedek URL'yi yeni paketle yenile.
+        const original = p.imageSrc && p.imageSrc !== p.fallbackImageSrc &&
+          typeof p.imageSrc === 'string' && !p.imageSrc.includes('unsplash.com')
+          ? p.imageSrc : null;
+        return { ...p, imageSrc: original || fallbackImageSrc, fallbackImageSrc };
+      }),
+    };
+  }
   return { categories: safeCategories, products: safeProducts };
 }

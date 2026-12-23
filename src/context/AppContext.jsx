@@ -104,7 +104,7 @@ export function AppProvider({ children }) {
     if (!force) {
       const cached = await getCatalogCache(branchKey);
       if (cached?.categories?.length) {
-        const safe = sanitizeCatalog(cached.categories, cached.products || []);
+        const safe = sanitizeCatalog(cached.categories, cached.products || [], branchKey);
         setCategories(safe.categories);
         setProducts(safe.products);
         setSelectedCategory((prev) => prev ?? safe.categories[0]?.id ?? null);
@@ -117,7 +117,7 @@ export function AppProvider({ children }) {
     try {
       const [cats, prods] = await Promise.all([fetchCategories(), fetchProducts()]);
       const withImages = await resolveProductImages(branchKey, prods);
-      const safe = sanitizeCatalog(cats, withImages);
+      const safe = sanitizeCatalog(cats, withImages, branchKey);
       setCategories(safe.categories);
       setProducts(safe.products);
       await setCatalogCache(branchKey, { categories: safe.categories, products: safe.products });
@@ -138,7 +138,7 @@ export function AppProvider({ children }) {
     }
     try {
       const withImages = await resolveProductImages(branchKey, catalog.products || []);
-      const safe = sanitizeCatalog(catalog.categories || [], withImages);
+      const safe = sanitizeCatalog(catalog.categories || [], withImages, branchKey);
       setCategories(safe.categories);
       setProducts(safe.products);
       await setCatalogCache(branchKey, {
@@ -169,7 +169,7 @@ export function AppProvider({ children }) {
       const cached = await getCatalogCache(branchKey);
       report(20);
       if (cached?.categories?.length) {
-        const safe = sanitizeCatalog(cached.categories, cached.products || []);
+        const safe = sanitizeCatalog(cached.categories, cached.products || [], branchKey);
         setCategories(safe.categories);
         setProducts(safe.products);
         setSelectedCategory((prev) => prev ?? safe.categories[0]?.id ?? null);
@@ -184,7 +184,7 @@ export function AppProvider({ children }) {
       report(64);
       const withImages = await resolveProductImages(branchKey, prods);
       report(86);
-      const safe = sanitizeCatalog(cats, withImages);
+      const safe = sanitizeCatalog(cats, withImages, branchKey);
       setCategories(safe.categories);
       setProducts(safe.products);
       await setCatalogCache(branchKey, { categories: safe.categories, products: safe.products });
@@ -509,6 +509,7 @@ export function AppProvider({ children }) {
           price: product.price,
           category_id: product.category_id,
           imageSrc: product.imageSrc || null,
+          fallbackImageSrc: product.fallbackImageSrc || null,
           quantity,
           isGift,
           isYanUrun: product.category_id === YAN_URUNLER_CATEGORY_ID,
