@@ -250,7 +250,7 @@ export function MainScreen() {
   }, [staff?.id]);
 
   useEffect(() => {
-    if (!staff?.id || !shouldShowTableCalls(staff.id)) {
+    if (branchKey === 'bosna' || !staff?.id || !shouldShowTableCalls(staff.id)) {
       setSoundPromptOpen(false);
       return;
     }
@@ -259,7 +259,7 @@ export function MainScreen() {
       return;
     }
     setSoundPromptOpen(!isTableCallSoundPromptDismissed(staff.id));
-  }, [staff?.id]);
+  }, [staff?.id, branchKey]);
 
   const showBottomNav = screen !== 'order';
 
@@ -303,7 +303,7 @@ export function MainScreen() {
       <PendingCartModal />
       <TableCallSoundPrompt
         staffId={staff?.id}
-        open={soundPromptOpen}
+        open={branchKey !== 'bosna' && soundPromptOpen}
         onEnabled={() => setSoundPromptOpen(false)}
         onDismiss={() => {
           if (staff?.id) dismissTableCallSoundPrompt(staff.id);

@@ -1,4 +1,8 @@
 import { shouldProcessPushEvent } from './pushEventDedup';
+import { LOCKED_BRANCH_KEY } from '../config/firebase';
+
+// Bosna personelinde tekrarlayan bip sesi kaldırıldı. Diğer şubeler değişmez.
+const BOSNA_SOUND_DISABLED = LOCKED_BRANCH_KEY === 'bosna';
 
 let cachedSrc = null;
 let audioContext = null;
@@ -40,11 +44,12 @@ function writeStaffFlag(key, staffId, value) {
 }
 
 export function isTableCallSoundEnabled(staffId) {
-  if (!staffId) return false;
+  if (BOSNA_SOUND_DISABLED || !staffId) return false;
   return readStaffMap(ENABLED_KEY)[String(staffId)] === true;
 }
 
 export function isTableCallSoundPromptDismissed(staffId) {
+  if (BOSNA_SOUND_DISABLED) return true;
   if (!staffId) return false;
   return readStaffMap(DISMISSED_KEY)[String(staffId)] === true;
 }
@@ -117,7 +122,7 @@ function runSound({ volume = 0.85 } = {}) {
 
 /** İlk dokunuş / bildirim izni sonrası mobil ses kilidini aç */
 export function unlockTableCallSound() {
-  if (typeof window === 'undefined' || unlocked) return;
+  if (BOSNA_SOUND_DISABLED || typeof window === 'undefined' || unlocked) return;
 
   try {
     const ctx = getAudioContext();
@@ -152,7 +157,7 @@ export function unlockTableCallSound() {
 }
 
 export function attachTableCallSoundUnlock() {
-  if (typeof window === 'undefined' || unlockListenersAttached) return;
+  if (BOSNA_SOUND_DISABLED || typeof window === 'undefined' || unlockListenersAttached) return;
   unlockListenersAttached = true;
 
   const unlockOnce = () => {
@@ -169,6 +174,7 @@ export function attachTableCallSoundUnlock() {
 
 /** Kullanıcı dokunuşu ile sesi aç + test çal */
 export async function enableTableCallSoundWithTest(staffId) {
+  if (BOSNA_SOUND_DISABLED) return { ok: false, reason: 'bosna_sound_disabled' };
   if (!staffId) return { ok: false, reason: 'no_staff' };
 
   unlockTableCallSound();
@@ -197,7 +203,7 @@ export async function enableTableCallSoundWithTest(staffId) {
 
 /** Garson çağrısı / masa siparişi — kısa bildirim sesi */
 export function playTableCallSound(staffId, eventKey = null) {
-  if (typeof window === 'undefined') return;
+  if (BOSNA_SOUND_DISABLED || typeof window === 'undefined') return;
   if (staffId && !isTableCallSoundEnabled(staffId)) return;
 
   if (eventKey && !shouldProcessPushEvent(`sound:${eventKey}`)) return;

@@ -5,7 +5,7 @@ import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { NetworkOnly, NetworkFirst } from 'workbox-strategies';
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
-import { BRANCH_FIREBASE, DEFAULT_BRANCH_KEY } from './config/firebase';
+import { BRANCH_FIREBASE, DEFAULT_BRANCH_KEY, LOCKED_BRANCH_KEY } from './config/firebase';
 
 const CACHE_GENERATION = 'makara-v3';
 
@@ -151,8 +151,8 @@ function showPushNotification(customTitle, message, data) {
     icon,
     badge: icon,
     tag,
-    silent: false,
-    vibrate: isOperationalPushData(data) ? [100, 50, 100, 50, 160] : undefined,
+    silent: LOCKED_BRANCH_KEY === 'bosna',
+    vibrate: LOCKED_BRANCH_KEY !== 'bosna' && isOperationalPushData(data) ? [100, 50, 100, 50, 160] : undefined,
     data: { ...data, title: customTitle, body: message },
   });
 }

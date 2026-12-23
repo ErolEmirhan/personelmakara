@@ -11,6 +11,7 @@ import {
 import { formatPushNotificationDisplay } from '../utils/pushDisplayFormat';
 import { supportCategoryLabel } from '../constants/supportTickets';
 import { unlockTableCallSound } from '../utils/tableCallSound';
+import { LOCKED_BRANCH_KEY } from '../config/firebase';
 
 const VAPID_BY_BRANCH = {
   makara: import.meta.env.VITE_FCM_VAPID_KEY_MAKARA,
@@ -307,15 +308,16 @@ function showLocalNotification(customTitle, message, data = {}) {
             icon,
             badge: icon,
             tag,
+            silent: LOCKED_BRANCH_KEY === 'bosna',
             data: { ...data, title: customTitle, body: message },
           });
         })
         .catch(() => {
-          new Notification(title, { body, icon, tag, data });
+          new Notification(title, { body, icon, tag, data, silent: LOCKED_BRANCH_KEY === 'bosna' });
         });
       return;
     }
-    new Notification(title, { body, icon, tag, data });
+    new Notification(title, { body, icon, tag, data, silent: LOCKED_BRANCH_KEY === 'bosna' });
   } catch {
     /* iOS PWA ön planda sistem bildirimi engelleyebilir */
   }

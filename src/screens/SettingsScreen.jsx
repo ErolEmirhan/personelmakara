@@ -282,7 +282,7 @@ export function SettingsScreen() {
   };
 
   const handleEnableTableCallSound = async () => {
-    if (!staff?.id || soundBusy) return;
+    if (branchKey === 'bosna' || !staff?.id || soundBusy) return;
     setSoundBusy(true);
     try {
       const result = await enableTableCallSoundWithTest(staff.id);
@@ -497,7 +497,7 @@ export function SettingsScreen() {
               checked={notifPrefs.tableCalls}
               onChange={(v) => handleNotifChange('tableCalls', v)}
             />
-            {notifPrefs.tableCalls && (
+            {branchKey !== 'bosna' && notifPrefs.tableCalls && (
               <div className="pb-3 mb-1 border-b border-slate-50">
                 <p className="text-sm font-semibold text-slate-900">Garson çağrısı sesi</p>
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
