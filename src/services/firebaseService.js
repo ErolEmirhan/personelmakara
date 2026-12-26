@@ -27,6 +27,7 @@ import {
 } from '../config/firebase';
 import { getBranchTheme, YAN_URUNLER_CATEGORY_ID } from '../config/branch';
 import { canSendStaffAnnouncements } from '../utils/staffRole';
+import { buildCategoryNoteAction } from '../utils/categoryNote';
 import { normalizeProductImage } from './productImageCache';
 import {
   buildProductDetailProfile,
@@ -1315,6 +1316,23 @@ export async function submitMobileAction(action) {
   };
   const ref = await addDoc(collection(requireTablesDb(), MOBILE_QUEUE_COLLECTION), payload);
   return { success: true, actionDocId: ref.id };
+}
+
+// Bosna müdür notu: sipariş/ürün listesi oluşturmadan aynı kasa işlem kuyruğuna girer.
+export async function submitCategoryNote(staff, branchKey, categoryId, note) {
+  if (currentBranchKey !== 'bosna' || branchKey !== currentBranchKey) {
+    throw new Error('Not gönderme yalnızca Bosna şubesinde kullanılabilir.');
+  }
+  const action = buildCategoryNoteAction(staff, branchKey, categoryId, note);
+  let timer;
+  try {
+    return await Promise.race([
+      submitMobileAction(action),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(null), 12000); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function resolveMobileActionWait(data) {

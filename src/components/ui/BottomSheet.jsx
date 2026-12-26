@@ -14,6 +14,7 @@ export function BottomSheet({
   footer,
   zIndexClass = 'z-[80]',
   enableSwipeToClose = true,
+  bottomInset = 0,
 }) {
   const { present, shown, panelRef, duration, ease } = useOverlayTransition(open);
   const [dragOffset, setDragOffset] = useState(0);
@@ -139,6 +140,7 @@ export function BottomSheet({
         className="absolute inset-x-0 bottom-0 flex flex-col max-h-[min(88dvh,720px)] bg-white rounded-t-[1.75rem] shadow-panel"
         style={{
           transform: panelTransform,
+          ...(bottomInset > 0 ? { bottom: bottomInset, maxHeight: `min(calc(100dvh - ${bottomInset}px), 720px)` } : {}),
           transitionDuration: dragging ? '0ms' : `${duration}ms`,
           transitionTimingFunction: ease,
         }}

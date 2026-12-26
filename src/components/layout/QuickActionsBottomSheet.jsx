@@ -8,6 +8,8 @@ import { TransferTableModal } from '../modals/TransferTableModal';
 import { TransferProductModal } from '../modals/TransferProductModal';
 import { MergeTableModal } from '../modals/MergeTableModal';
 import { AdisyonRequestModal } from '../modals/AdisyonRequestModal';
+import { CategoryNoteModal } from '../modals/CategoryNoteModal';
+import { canSendCategoryNote } from '../../utils/categoryNote';
 import { MusicToggleRow } from './MusicToggleRow';
 import { SalesRecordPanel } from '../sales/SalesRecordPanel';
 import { useBackHandler } from '../../hooks/useBackButton';
@@ -72,6 +74,7 @@ export function QuickActionsBottomSheet({ open, onClose }) {
   const [showMerge, setShowMerge] = useState(false);
   const [showSalesRecord, setShowSalesRecord] = useState(false);
   const [showAdisyon, setShowAdisyon] = useState(false);
+  const [showCategoryNote, setShowCategoryNote] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const accent = theme.accentSolid;
@@ -80,6 +83,7 @@ export function QuickActionsBottomSheet({ open, onClose }) {
   const canSalesRecord = canViewBreakfastSalesRecord(staff);
   /** Adisyon iste: yalnızca müdür rütbesi (müdür, yönetici, patron) — diğerlerinde hiç görünmez */
   const canRequestAdisyon = !!(staff && (staff.is_manager || staff.is_admin || staff.is_boss));
+  const canSendNote = canSendCategoryNote(staff, branchKey);
 
   useBackHandler(showTransfer, () => setShowTransfer(false));
   useBackHandler(showProductTransfer, () => setShowProductTransfer(false));
@@ -155,6 +159,20 @@ export function QuickActionsBottomSheet({ open, onClose }) {
                 </svg>
               )}
               onClick={openSalesRecord}
+            />
+          )}
+
+          {canSendNote && (
+            <ActionRow
+              title="Not gönder"
+              description="Seçilen kategorinin yazıcısına müdür notu gönderin"
+              iconStyle={{ backgroundColor: '#eef2ff', color: '#4f46e5' }}
+              icon={(
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 13h10v8H7zM17 10h.01" />
+                </svg>
+              )}
+              onClick={() => { onClose(); setShowCategoryNote(true); }}
             />
           )}
 
@@ -245,6 +263,7 @@ export function QuickActionsBottomSheet({ open, onClose }) {
       <MergeTableModal open={showMerge} onClose={() => setShowMerge(false)} />
       <SalesRecordPanel open={showSalesRecord} onClose={() => setShowSalesRecord(false)} />
       <AdisyonRequestModal open={showAdisyon} onClose={() => setShowAdisyon(false)} />
+      {canSendNote && <CategoryNoteModal open={showCategoryNote} onClose={() => setShowCategoryNote(false)} />}
     </>
   );
 }
