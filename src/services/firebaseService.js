@@ -28,6 +28,7 @@ import {
 import { getBranchTheme, YAN_URUNLER_CATEGORY_ID } from '../config/branch';
 import { canSendStaffAnnouncements } from '../utils/staffRole';
 import { buildCategoryNoteAction } from '../utils/categoryNote';
+import { buildCategoryImageAction } from '../utils/categoryImage';
 import { normalizeProductImage } from './productImageCache';
 import {
   buildProductDetailProfile,
@@ -1324,6 +1325,23 @@ export async function submitCategoryNote(staff, branchKey, categoryId, note) {
     throw new Error('Not gönderme yalnızca Bosna şubesinde kullanılabilir.');
   }
   const action = buildCategoryNoteAction(staff, branchKey, categoryId, note);
+  let timer;
+  try {
+    return await Promise.race([
+      submitMobileAction(action),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(null), 12000); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The phone sends only the packed black/white sketch, not the source photograph.
+export async function submitCategoryImage(staff, branchKey, categoryId, image) {
+  if (currentBranchKey !== 'bosna' || branchKey !== currentBranchKey) {
+    throw new Error('Görsel yazdırma yalnızca Bosna şubesinde kullanılabilir.');
+  }
+  const action = buildCategoryImageAction(staff, branchKey, categoryId, image);
   let timer;
   try {
     return await Promise.race([

@@ -9,6 +9,7 @@ import { TransferProductModal } from '../modals/TransferProductModal';
 import { MergeTableModal } from '../modals/MergeTableModal';
 import { AdisyonRequestModal } from '../modals/AdisyonRequestModal';
 import { CategoryNoteModal } from '../modals/CategoryNoteModal';
+import { CategoryImageModal } from '../modals/CategoryImageModal';
 import { canSendCategoryNote } from '../../utils/categoryNote';
 import { MusicToggleRow } from './MusicToggleRow';
 import { SalesRecordPanel } from '../sales/SalesRecordPanel';
@@ -75,6 +76,7 @@ export function QuickActionsBottomSheet({ open, onClose }) {
   const [showSalesRecord, setShowSalesRecord] = useState(false);
   const [showAdisyon, setShowAdisyon] = useState(false);
   const [showCategoryNote, setShowCategoryNote] = useState(false);
+  const [showCategoryImage, setShowCategoryImage] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const accent = theme.accentSolid;
@@ -176,6 +178,20 @@ export function QuickActionsBottomSheet({ open, onClose }) {
             />
           )}
 
+          {canSendNote && (
+            <ActionRow
+              title="Görsel yazdır"
+              description="Galeriden görsel seçip kategori yazıcısına siyah-beyaz eskiz gönderin"
+              iconStyle={{ backgroundColor: '#f0fdf4', color: '#15803d' }}
+              icon={(
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16v12H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01" />
+                </svg>
+              )}
+              onClick={() => { onClose(); setShowCategoryImage(true); }}
+            />
+          )}
+
           {canRequestAdisyon && (
             <ActionRow
               title="Adisyon iste"
@@ -264,6 +280,7 @@ export function QuickActionsBottomSheet({ open, onClose }) {
       <SalesRecordPanel open={showSalesRecord} onClose={() => setShowSalesRecord(false)} />
       <AdisyonRequestModal open={showAdisyon} onClose={() => setShowAdisyon(false)} />
       {canSendNote && <CategoryNoteModal open={showCategoryNote} onClose={() => setShowCategoryNote(false)} />}
+      {canSendNote && <CategoryImageModal open={showCategoryImage} onClose={() => setShowCategoryImage(false)} />}
     </>
   );
 }
