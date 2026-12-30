@@ -10,6 +10,7 @@ import { MergeTableModal } from '../modals/MergeTableModal';
 import { AdisyonRequestModal } from '../modals/AdisyonRequestModal';
 import { CategoryNoteModal } from '../modals/CategoryNoteModal';
 import { CategoryImageModal } from '../modals/CategoryImageModal';
+import BosnaReservations from '../BosnaReservations';
 import { canSendCategoryNote } from '../../utils/categoryNote';
 import { MusicToggleRow } from './MusicToggleRow';
 import { SalesRecordPanel } from '../sales/SalesRecordPanel';
@@ -69,7 +70,7 @@ function ActionRow({ icon, iconStyle, title, description, onClick, disabled, loa
 export function QuickActionsBottomSheet({ open, onClose }) {
   const { staff, refreshStaffProfile } = useAuth();
   const { theme, branchKey } = useBranch();
-  const { loadData, showToast } = useApp();
+  const { loadData, showToast, tables, bosnaSchedule, saveBosnaReservation } = useApp();
   const [showTransfer, setShowTransfer] = useState(false);
   const [showProductTransfer, setShowProductTransfer] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
@@ -77,6 +78,8 @@ export function QuickActionsBottomSheet({ open, onClose }) {
   const [showAdisyon, setShowAdisyon] = useState(false);
   const [showCategoryNote, setShowCategoryNote] = useState(false);
   const [showCategoryImage, setShowCategoryImage] = useState(false);
+  const [showReservations, setShowReservations] = useState(false);
+  useBackHandler(showReservations, () => setShowReservations(false));
   const [refreshing, setRefreshing] = useState(false);
 
   const accent = theme.accentSolid;
@@ -164,6 +167,9 @@ export function QuickActionsBottomSheet({ open, onClose }) {
             />
           )}
 
+          {canSendNote && <ActionRow title="Rezervasyon yap" description="Masa, tarih, saat ve kişi sayısı seçin"
+            iconStyle={{backgroundColor:'#fffbeb',color:'#b45309'}} icon={<span className="text-2xl font-bold">+</span>}
+            onClick={()=>{onClose();setShowReservations(true);}} />}
           {canSendNote && (
             <ActionRow
               title="Not gönder"
@@ -280,6 +286,7 @@ export function QuickActionsBottomSheet({ open, onClose }) {
       <SalesRecordPanel open={showSalesRecord} onClose={() => setShowSalesRecord(false)} />
       <AdisyonRequestModal open={showAdisyon} onClose={() => setShowAdisyon(false)} />
       {canSendNote && <CategoryNoteModal open={showCategoryNote} onClose={() => setShowCategoryNote(false)} />}
+      {canSendNote && showReservations && <BosnaReservations schedule={bosnaSchedule} tables={tables} canManage startCreate save={saveBosnaReservation} onClose={()=>setShowReservations(false)}/>}
       {canSendNote && <CategoryImageModal open={showCategoryImage} onClose={() => setShowCategoryImage(false)} />}
     </>
   );

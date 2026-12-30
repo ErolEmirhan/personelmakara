@@ -10,6 +10,8 @@ import {
   setStaffPresenceViewingTable,
   subscribeStaffAnnouncements,
   subscribeCatalog,
+  getBosnaReservationDb,
+  fetchStaffRecord,
 } from '../services/firebaseService';
 import { resolveProductImages } from '../services/productImageCache';
 import { getCatalogCache, setCatalogCache } from '../services/catalogCache';
@@ -27,6 +29,8 @@ import { sanitizeCatalog } from '../utils/safeCatalog';
 import { registerAppBusyChecker } from '../utils/appBusy';
 import { startOrderCallPushRelay } from '../services/orderCallPushRelay';
 
+import { useBosnaReservations } from '../utils/useBosnaReservations';
+import { activeReservation, reservationKey, reservationWarning, canManageBosnaReservations } from '../utils/bosnaReservations';
 import { ToastOverlay } from '../components/ui/Toast';
 
 const AppContext = createContext(null);
@@ -40,6 +44,26 @@ export function AppProvider({ children }) {
   const [screen, setScreen] = useState('tables');
   const [mainTab, setMainTabState] = useState(MAIN_TABS.TABLES);
   const [tables, setTables] = useState([]);
+  const reservationDb = configured && branchKey === 'bosna' ? getBosnaReservationDb() : null;
+  const bosnaSchedule = useBosnaReservations(reservationDb, !!reservationDb);
+  const reservationRowsRef = useRef([]);
+  reservationRowsRef.current = bosnaSchedule.rows;
+  const confirmedReservationRef = useRef(null);
+  const confirmReservedOrder = useCallback((tableId, reuse = false) => {
+    const r = activeReservation(reservationRowsRef.current, tableId);
+    if (!r) { confirmedReservationRef.current = null; return true; }
+    const key = reservationKey(r);
+    if (reuse && confirmedReservationRef.current === key) return true;
+    if (!window.confirm(reservationWarning(r))) return false;
+    confirmedReservationRef.current = key;
+    return true;
+  }, []);
+  const saveBosnaReservation = async command => {
+    if (!staff?.id || !canManageBosnaReservations(staff, branchKey)) throw Error('Müdür yetkisi gerekir.');
+    const fresh = await fetchStaffRecord(staff.id);
+    if (!canManageBosnaReservations(fresh, branchKey) || getBosnaReservationDb() !== reservationDb) throw Error('Müdür yetkisi veya şube değişti.');
+    await bosnaSchedule.save(command, tables, String(staff.id));
+  };
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [selectedTable, setSelectedTable] = useState(null);
@@ -363,6 +387,7 @@ export function AppProvider({ children }) {
   }, [removePendingForTable]);
 
   const enterTable = useCallback(async (table, { openCart = false } = {}) => {
+    if (!confirmReservedOrder(table.id)) return;
     setMainTabState(MAIN_TABS.TABLES);
     setSelectedTable(table);
     setScreen('order');
@@ -384,7 +409,7 @@ export function AppProvider({ children }) {
     }
 
     await loadExistingOrders(table.id);
-  }, [loadExistingOrders, removePendingForTable]);
+  }, [loadExistingOrders, removePendingForTable, confirmReservedOrder]);
 
   const goBackToTables = useCallback(() => {
     const activeCart = cartRef.current;
@@ -421,6 +446,7 @@ export function AppProvider({ children }) {
   const resolvePendingCartGoTo = useCallback(async () => {
     if (!pendingCartPrompt) return;
     const { pendingTable, pendingCart, pendingNote } = pendingCartPrompt;
+    if (!confirmReservedOrder(pendingTable.id)) return;
     setPendingCartPrompt(null);
     setMainTabState(MAIN_TABS.TABLES);
     setSelectedTable(pendingTable);
@@ -433,7 +459,7 @@ export function AppProvider({ children }) {
     setSearchQuery('');
     removePendingForTable(pendingTable.id);
     await loadExistingOrders(pendingTable.id);
-  }, [pendingCartPrompt, loadExistingOrders, removePendingForTable]);
+  }, [pendingCartPrompt, loadExistingOrders, removePendingForTable, confirmReservedOrder]);
 
   const resolvePendingCartDiscard = useCallback(async () => {
     if (!pendingCartPrompt) return;
@@ -535,6 +561,7 @@ export function AppProvider({ children }) {
 
   const sendOrder = useCallback(async (staff) => {
     if (!selectedTable || !cart.length) return { success: false };
+    if (!confirmReservedOrder(selectedTable.id, true)) return { success: false, cancelled: true };
     return submitMobileOrder({
       items: cart,
       tableId: selectedTable.id,
@@ -544,7 +571,7 @@ export function AppProvider({ children }) {
       staffId: staff.id,
       staffName: `${staff.name} ${staff.surname}`,
     });
-  }, [cart, selectedTable, orderNote]);
+  }, [cart, selectedTable, orderNote, confirmReservedOrder]);
 
   const cartTotal = cart.reduce((sum, i) => sum + (i.isGift ? 0 : i.price * i.quantity), 0);
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
@@ -570,6 +597,7 @@ export function AppProvider({ children }) {
         mainTab, setMainTab,
         unreadAnnouncementCount,
         tables, setTables,
+        bosnaSchedule, reservationDb, saveBosnaReservation,
         categories, products,
         selectedTable, setSelectedTable,
         currentSultanSection, setCurrentSultanSection,

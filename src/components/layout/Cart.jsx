@@ -129,6 +129,7 @@ export function Cart() {
 
     try {
       const result = await sendOrder(staff);
+      if (result.cancelled) { setSending(false); return; }
       if (!result.success) {
         showToast('error', 'Hata', 'Sipariş kaydedilemedi');
         setSending(false);

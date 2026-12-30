@@ -138,6 +138,10 @@ function requireMainDb() {
   return mainDb;
 }
 
+export function getBosnaReservationDb() {
+  return currentBranchKey === 'bosna' ? tablesDb : null;
+}
+
 function requireTablesDb() {
   if (!tablesDb) throw new Error('Firebase masalar DB başlatılmadı');
   return tablesDb;

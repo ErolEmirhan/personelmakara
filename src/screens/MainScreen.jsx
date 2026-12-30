@@ -1,3 +1,5 @@
+import { useReservationNotice } from '../utils/useReservationNotice';
+import { ReservationNotice } from '../components/BosnaReservations';
 import { useEffect, useState } from 'react';
 import { useBranch } from '../context/BranchContext';
 import { useAuth } from '../context/AuthContext';
@@ -62,7 +64,9 @@ export function MainScreen() {
     setOrdersViewRequest,
     pendingCartPrompt,
     dismissPendingCartPrompt,
+    bosnaSchedule, reservationDb,
   } = useApp();
+  const reservationNotice = useReservationNotice(branchKey === 'bosna' ? reservationDb : null, staff?.id, bosnaSchedule);
   const [broadcast, setBroadcast] = useState(null);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
   const [soundPromptOpen, setSoundPromptOpen] = useState(false);
@@ -301,6 +305,7 @@ export function MainScreen() {
         time={broadcast?.time}
       />
       <PendingCartModal />
+      <ReservationNotice reservations={reservationNotice.pending} onAcknowledge={reservationNotice.acknowledge} />
       <TableCallSoundPrompt
         staffId={staff?.id}
         open={branchKey !== 'bosna' && soundPromptOpen}

@@ -6,6 +6,9 @@ import { MAKARA_HAVZAN_ZONES } from '../../config/firebase';
 import { TableSectionSkeleton } from '../ui/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { TableCloseSheet } from '../modals/TableCloseSheet';
+import BosnaReservations from '../BosnaReservations';
+import { canManageBosnaReservations, todaysReservations } from '../../utils/bosnaReservations';
+import { useBackHandler } from '../../hooks/useBackButton';
 
 const ZONE_FRAME = {
   pink: {
@@ -34,7 +37,7 @@ const ZONE_FRAME = {
   },
 };
 
-function TableButton({ table, onSelect, isSultan, onOpenActions }) {
+function TableButton({ table, onSelect, isSultan, onOpenActions, reservation }) {
   const hasOrder = table.hasOrder;
   const orderTotal = typeof table.orderTotal === 'number' ? table.orderTotal : 0;
   const isOutside = table.type === 'outside' || String(table.id).startsWith('outside-');
@@ -47,7 +50,7 @@ function TableButton({ table, onSelect, isSultan, onOpenActions }) {
     <button
       onClick={() => onSelect(table)}
       className={`w-full aspect-square rounded-2xl border-2 font-bold transition-all duration-ui ease-premium active:scale-[0.96] flex flex-col items-center justify-center p-1 relative ${
-        hasOrder
+        reservation ? 'border-amber-500 bg-yellow-300 text-amber-950 shadow-md' : hasOrder
           ? 'border-emerald-500/80 bg-gradient-to-br from-emerald-800 to-emerald-950 text-emerald-50 shadow-lg shadow-emerald-900/30 animate-table-glow'
           : isSultan
           ? 'border-slate-200/90 bg-white/90 text-slate-700 hover:border-emerald-300 shadow-card'
@@ -62,7 +65,11 @@ function TableButton({ table, onSelect, isSultan, onOpenActions }) {
         <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400" />
       )}
       <span className="text-lg font-black">{table.number}</span>
-      {hasOrder ? (
+      {reservation ? (<>
+        <span className="text-[10px] font-black text-amber-950">Rezerve</span>
+        <span className="text-[10px] font-semibold text-amber-950">{reservation.time} · {reservation.people} kişi</span>
+        {hasOrder && <span className="text-[9px] text-amber-950">{orderTotal.toFixed(2)} ₺</span>}
+      </>) : hasOrder ? (
         <>
           {table.name && (
             <span className="text-[9px] font-bold text-emerald-200 mt-1 line-clamp-2 text-center leading-tight px-1">
@@ -81,7 +88,7 @@ function TableButton({ table, onSelect, isSultan, onOpenActions }) {
       <button
         type="button"
         onClick={() => onOpenActions(table)}
-        className="absolute top-0.5 right-0.5 w-8 h-8 rounded-xl flex items-center justify-center text-emerald-100 hover:bg-white/10 active:bg-white/20 active:scale-90 transition-all"
+        className={`absolute top-0.5 right-0.5 w-8 h-8 rounded-xl flex items-center justify-center ${reservation ? 'text-amber-950' : 'text-emerald-100'} hover:bg-white/10 active:bg-white/20 active:scale-90 transition-all`}
         aria-label={`${table.name || `Masa ${table.number}`} işlemleri`}
       >
         <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -176,8 +183,10 @@ export function TableScreen() {
   // Müdür (ve üstü): dolu masaların sağ üstünde üç nokta → "Masayı sonlandır"
   const canCloseTables = !!(staff && (staff.is_manager || staff.is_admin || staff.is_boss));
   const [actionsTable, setActionsTable] = useState(null);
+  const [showReservations, setShowReservations] = useState(false);
+  useBackHandler(showReservations, () => setShowReservations(false));
   const {
-    tables, loading, selectTable,
+    tables, loading, selectTable, bosnaSchedule, saveBosnaReservation,
     currentSultanSection, setCurrentSultanSection,
   } = useApp();
 
@@ -238,6 +247,7 @@ export function TableScreen() {
           key={table.id}
           table={table}
           onSelect={selectTable}
+          reservation={branchKey === 'bosna' ? bosnaSchedule.active(table.id) : null}
           isSultan={isSultan}
           onOpenActions={canCloseTables ? setActionsTable : undefined}
         />
@@ -247,6 +257,13 @@ export function TableScreen() {
 
   return (
     <div className="px-4" style={{ paddingBottom: BOTTOM_NAV_PADDING }}>
+      {branchKey === 'bosna' && <>
+        <button type="button" onClick={()=>setShowReservations(true)} className="mb-3 w-full rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm font-bold text-amber-950">
+          Rezervasyonlar · bugün {todaysReservations(bosnaSchedule.rows, bosnaSchedule.now).length} kayıt
+        </button>
+        {bosnaSchedule.error && <p className="mb-3 text-xs text-red-700">{bosnaSchedule.error}</p>}
+        {showReservations && <BosnaReservations schedule={bosnaSchedule} tables={tables} canManage={canManageBosnaReservations(staff, branchKey)} save={saveBosnaReservation} onClose={()=>setShowReservations(false)}/>}
+      </>}
       {isSultanLayout && (
         <SultanSectionBar
           tables={tables}

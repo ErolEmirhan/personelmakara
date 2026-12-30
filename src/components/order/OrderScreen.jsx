@@ -35,7 +35,7 @@ export function OrderScreen() {
   const {
     categories, products, selectedCategory, setSelectedCategory,
     searchQuery, setSearchQuery, addToCart, goBackToTables,
-    currentOrderItems, loading, selectedTable, showToast, cart,
+    currentOrderItems, loading, selectedTable, showToast, cart, bosnaSchedule,
   } = useApp();
   const isBosna = branchKey === 'bosna';
   const panelRef = useRef(null);
@@ -158,6 +158,7 @@ export function OrderScreen() {
   const canCancel = canCancelOrderItem(staff, branchKey);
   const canBulkCancel = canBulkCancelOrderItems(staff);
   const accent = theme.accentSolid;
+  const reserved = isBosna ? bosnaSchedule.active(selectedTable?.id) : null;
   const tableLabel = selectedTable?.name || `Masa ${selectedTable?.number ?? ''}`;
 
   return (
@@ -181,6 +182,7 @@ export function OrderScreen() {
 
       <div className="flex flex-1 flex-col min-w-0 min-h-0">
         <header className="shrink-0 px-3 pt-2 pb-2 border-b border-slate-200/70 bg-white/80 backdrop-blur-sm">
+          {reserved && <div className="rounded-lg bg-amber-100 px-2 py-1 mb-2 text-xs font-bold text-amber-900">Rezerve · {reserved.time} · {reserved.people} kişi</div>}
           <div className="flex items-center gap-2 mb-2.5">
             <button
               type="button"
